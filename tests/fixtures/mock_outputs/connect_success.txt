@@ -1,0 +1,1 @@
+FPGA_ILA_JSON:{"hw_server":"localhost:3121","devices":[{"name":"xc7z020_1","part":"xc7z020clg400-1","ir_length":6}]}

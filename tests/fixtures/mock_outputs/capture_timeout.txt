@@ -1,0 +1,2 @@
+FPGA_ILA_ERROR:Timeout waiting for ILA trigger after 30000ms. ILA state: ARMED
+FPGA_ILA_INFO:Tip: use --trigger immediate to capture without waiting for a configured condition.

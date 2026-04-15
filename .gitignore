@@ -6,15 +6,19 @@ build/
 .eggs/
 *.egg
 
-# fpga-claude runtime
-~/.fpga-claude/
+# Tool caches
+.pytest_cache/
+.ruff_cache/
+
+# Local runtime state
+~/.vivado-ila-debug/
 
 # Vivado generated files
 *.jou
 *.log
 *.str
 
-# Captured waveforms (users may want to gitignore these)
+# Captured waveforms
 capture.csv
 captures/
 

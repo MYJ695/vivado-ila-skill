@@ -1,6 +1,6 @@
 ﻿---
 name: Feature request
-about: Suggest an idea for fpga-claude
+about: Suggest an idea for vivado-ila-skill
 title: "[Feature] "
 labels: enhancement
 assignees: ""

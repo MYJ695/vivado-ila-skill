@@ -14,7 +14,7 @@ Describe the issue clearly.
 
 1. Run command:
 ```bash
-fpga-claude ...
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py ...
 ```
 2. Describe board/setup state.
 3. Observe error.
@@ -37,7 +37,7 @@ Paste the complete terminal output:
 
 ## Environment
 
-- fpga-claude version (`fpga-claude --version`):
+- repo commit or release tag:
 - Vivado version:
 - OS:
 - Python version (`python --version`):

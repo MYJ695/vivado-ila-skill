@@ -1,0 +1,4 @@
+interface:
+  display_name: "Vivado ILA Debug"
+  short_description: "Capture and analyze Vivado ILA debug sessions"
+  default_prompt: "Use $vivado-ila-debug to capture or analyze a Vivado ILA waveform."

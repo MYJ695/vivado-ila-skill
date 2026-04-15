@@ -1,0 +1,4 @@
+FPGA_ILA_INFO:Using ILA: hw_ila_1
+FPGA_ILA_INFO:Trigger captured, uploading data
+FPGA_ILA_RESULT:tests/fixtures/captures/normal_capture.csv
+FPGA_ILA_INFO:Captured 5 samples (depth=1024)

@@ -1,145 +1,167 @@
-﻿# fpga-claude
+# vivado-ila-skill
 
-![fpga-claude banner](docs/assets/repo-banner.png)
+![vivado-ila-skill banner](docs/assets/repo-banner.png)
 
-[![CI](https://github.com/Nacholazabal/fpga-claude/actions/workflows/ci.yml/badge.svg)](https://github.com/Nacholazabal/fpga-claude/actions/workflows/ci.yml)
-[![Python](https://img.shields.io/badge/python-3.9%2B-blue)](https://www.python.org/downloads/)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey)](#requirements)
-[![PyPI](https://img.shields.io/badge/PyPI-coming%20soon-lightgrey)](https://pypi.org/)
+[![CI](https://github.com/MYJ695/vivado-ila-skill/actions/workflows/ci.yml/badge.svg)](https://github.com/MYJ695/vivado-ila-skill/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/python-3.9%2B-blue)
+![Vivado](https://img.shields.io/badge/vivado-2018.2%2B-orange)
+![Skill](https://img.shields.io/badge/codex-skill--first-1f6feb)
+![License](https://img.shields.io/badge/license-MIT-green)
 
-If you work on FPGA firmware, you know the loop: change RTL, rebuild the bitstream, program the board, then switch over to Vivado Hardware Manager to arm the ILA, wait for a trigger, and stare at waveforms to confirm things look right. Every capture means a context switch away from your editor. For straightforward checks ("did the AXI handshake complete?", "is the FIFO draining?"), that overhead adds up fast.
+`vivado-ila-skill` is a Codex skill and helper toolkit for Vivado ILA debugging.
+It keeps the original hardware-debug loop intact, but moves the repetitive work into a standard Codex skill:
 
-Most of the time, the waveform you're checking is predictable enough that you already know what "correct" looks like. You just need confirmation. That's a task a language model can handle: read the CSV, compare against expected behavior, and tell you if something looks off.
+- connect to `hw_server`
+- discover ILA cores and probes
+- arm a capture and export CSV
+- summarize one waveform or compare two captures
+- turn raw waveform data into a protocol-aware debugging conversation
 
-`fpga-claude` is a CLI tool and a pair of Claude Code skills that automate this. It connects to `hw_server` over JTAG, arms an ILA core, exports the capture to CSV, and hands it to Claude for analysis. You stay in VSCode. Claude comes back with a verdict.
+The main deliverable is the standard skill in [vivado-ila-debug](vivado-ila-debug/SKILL.md). The Python and Tcl files under that folder are helper resources for the skill, not a separate product that needs to be installed globally.
 
-The bigger idea: embedded and FPGA development is full of graphical tools where iteration is slow compared to software. Running a test in software takes seconds. Running a test on hardware means navigating a GUI, waiting, interpreting visual output. If an LLM can read and reason about that output, it can close the loop the same way `pytest` does for software. This project is a small step in that direction.
+## Why This Repo Exists
 
-## Demo
+Vivado Hardware Manager is fine when you need to inspect a waveform manually. It is slow when your loop is:
 
-![MM2S capture demo](docs/assets/demo.gif)
+1. trigger an ILA
+2. export CSV
+3. inspect a few expected handshakes or states
+4. decide whether the run looked normal
+
+That loop is mechanical enough that Codex can help. This repository gives Codex a standard skill, deterministic helper scripts, and protocol-specific references so it can stay in the editor while still driving a real Vivado ILA workflow.
+
+## What You Get
+
+- A **standard Codex skill** with `SKILL.md` and `agents/openai.yaml`
+- **Helper scripts** for `connect`, `list-ilas`, `capture`, `summarize`, and `compare`
+- **Vivado Tcl scripts** for the batch-mode hardware actions
+- **Reference docs** for AXI, stream/video, FSM/reset, CSV format, and common failures
+- A preserved **Arty Z7 + VDMA example** as a concrete worked scenario
 
 ## How It Works
 
-The CLI locates your Vivado installation and runs a TCL script in batch mode. That script connects to `hw_server`, opens the hardware target, arms the ILA core with the requested trigger settings, waits for the capture to complete, and writes the waveform data to a CSV file.
+```mermaid
+flowchart LR
+    U[User request in Codex] --> S[Codex skill<br/>vivado-ila-debug]
+    S --> P[Python helper CLI]
+    P --> T[Vivado batch Tcl]
+    T --> H[hw_server]
+    H --> F[Programmed FPGA with ILA]
+    F --> C[CSV capture]
+    C --> P
+    P --> S
+    S --> R[Waveform analysis and next-step guidance]
+```
 
-All communication between the Python CLI and the TCL script happens through tagged stdout lines (`FPGA_CLAUDE_JSON:`, `FPGA_CLAUDE_CSV:`, etc.). The CLI parses these to extract results and report errors. No Vivado GUI is involved.
+### Data Flow Notes
 
-When used through the Claude Code skills (`/capture` or `/analyze`), Claude calls the CLI as a subagent, reads the resulting CSV, and returns a plain-language analysis of the captured signals. You get a verdict in your editor without opening Hardware Manager.
+- The skill decides which action is needed: connectivity check, ILA discovery, capture, summarize, or compare.
+- The helper CLI emits tagged machine-readable output so the skill can parse results safely.
+- The skill does not assume a board, subsystem, or signal naming scheme. It asks for missing context first.
+
+## Demo
+
+The repository still includes the original capture demo:
+
+![MM2S capture demo](docs/assets/demo.gif)
+
+That demo came from an Arty Z7-20 HDMI overlay pipeline with AXI VDMA instrumentation. The example remains available, but it is no longer the default assumption of the skill.
 
 ## Quick Start
 
-1. Clone and install:
-```bash
-git clone https://github.com/Nacholazabal/fpga-claude.git
-cd fpga-claude
-pip install -e .
-```
-2. Verify Vivado path:
-```bash
-fpga-claude which-vivado
-```
-3. Start `hw_server` (Vivado Hardware Manager -> Open Target -> Auto Connect), then close the target so the CLI can connect.
-4. Check board connection:
-```bash
-fpga-claude connect
-```
-5. Capture waveform:
-```bash
-fpga-claude capture --project /path/to/project.xpr
-```
-
-If your shell says `fpga-claude: command not found`, use module mode:
+### 1. Clone the repository
 
 ```bash
-python -m fpga_claude capture --project /path/to/project.xpr
+git clone https://github.com/MYJ695/vivado-ila-skill.git
+cd vivado-ila-skill
 ```
 
-If auto-detection fails:
+### 2. Expose the skill to Codex
+
+Copy or symlink `vivado-ila-debug/` into your Codex skills directory.
 
 ```bash
-# Windows
-set VIVADO_PATH=C:\Xilinx\Vivado\2018.2\bin\vivado.bat
+# Linux/macOS
+ln -s "$(pwd)/vivado-ila-debug" "${CODEX_HOME:-$HOME/.codex}/skills/vivado-ila-debug"
 
-# Linux
-export VIVADO_PATH=/opt/Xilinx/Vivado/2018.2/bin/vivado
+# Windows PowerShell
+New-Item -ItemType SymbolicLink `
+  -Path "$env:USERPROFILE\\.codex\\skills\\vivado-ila-debug" `
+  -Target "$(Get-Location)\\vivado-ila-debug"
 ```
 
-## Commands
-
-| Command | Purpose | Typical Use |
-| --- | --- | --- |
-| `fpga-claude connect` | Verify `hw_server` and enumerate JTAG devices | Validate cable/board connection |
-| `fpga-claude list-ilas` | List ILA cores and probe signals | Inspect available debug nets |
-| `fpga-claude capture` | Arm trigger, wait, export CSV | Run captures for analysis |
-| `fpga-claude which-vivado` | Show resolved Vivado executable | Confirm toolchain setup |
-
-### `capture` options
-
-| Flag | Default | Description |
-| --- | --- | --- |
-| `--server` | `localhost:3121` | `hw_server` address |
-| `--project` | none | Vivado `.xpr` path (auto-discovers `.ltx`) |
-| `--ltx` | none | Explicit `.ltx` probe file |
-| `--ila` | `auto` | ILA core name or first detected |
-| `--out` | `captures/capture.csv` | Output CSV path |
-| `--trigger` | `immediate` | `immediate` or `basic` |
-| `--timeout` | `30000` | Timeout in milliseconds |
-
-## Adding To Your Vivado Project
-
-This repo includes Claude Code skills in `skills/`:
-
-- `capture.md` for one-shot capture + analysis
-- `analyze.md` for deep CSV protocol/state analysis
-
-Copy them into your project:
-
-```bash
-mkdir -p /path/to/vivado-project/.claude/commands
-cp skills/capture.md /path/to/vivado-project/.claude/commands/capture.md
-cp skills/analyze.md /path/to/vivado-project/.claude/commands/analyze.md
-```
-
-Then edit the project context section in `capture.md` so Claude knows your signal names, expected behavior, and subsystem details.
-
-## What Needs A New Bitstream?
-
-> [!IMPORTANT]
-> Most ILA confusion comes from this distinction.
->
-> | Change | New Bitstream? |
-> | --- | --- |
-> | Trigger condition | No |
-> | Trigger position | No |
-> | Capture window (within existing depth) | No |
-> | Add/remove probed signal | Yes |
-> | Add/remove ILA core | Yes |
-> | Change ILA depth | Yes |
-> | Change probe width | Yes |
->
-> Rule: changing *what hardware is instrumented* needs resynthesis. Changing *runtime trigger behavior* does not.
-
-## Requirements
+### 3. Make sure your hardware side is ready
 
 - Vivado 2018.2+
 - Python 3.9+
-- Running `hw_server` (default `localhost:3121`)
-- Programmed bitstream with ILA cores
-- Claude Code CLI (for `skills/` workflows)
+- reachable `hw_server`
+- programmed design with at least one ILA core
+- matching `.ltx` file when you want probe names
 
-### Example ILA setup
+### 4. Run the helper scripts directly when needed
 
-The demo above uses an ILA core connected to the MM2S channel of an AXI VDMA in an HDMI overlay pipeline on an Arty Z7-20:
+```bash
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py which-vivado
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py connect --server localhost:3121
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py list-ilas --project path/to/project.xpr
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py capture --project path/to/project.xpr --out captures/capture.csv
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py summarize captures/capture.csv
+python vivado-ila-debug/scripts/vivado_ila_debug_cli.py compare captures/golden.csv captures/failing.csv
+```
 
-<p align="left">
-  <img src="docs/assets/ila-mm2s.png" width="60%" alt="ILA connected to MM2S signals">
-</p>
+## Typical Debug Session
 
-## Contributing
+Use the skill when you want Codex to drive this loop:
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+1. Confirm the Vivado version, OS, `hw_server`, `.xpr` or `.ltx`, ILA name, trigger mode, output path, and expected behavior.
+2. Check connectivity with `connect`.
+3. Discover available ILA cores with `list-ilas`.
+4. Capture a waveform with `capture`.
+5. Summarize or compare CSV captures.
+6. Use the protocol references to decide whether the behavior looks normal or what to capture next.
+
+## Tagged Output Protocol
+
+The helper scripts emit tagged lines so the skill can consume structured results without screen-scraping random terminal text:
+
+- `FPGA_ILA_JSON:{...}`
+- `FPGA_ILA_RESULT:/path/to/file`
+- `FPGA_ILA_CSV:/path/to/file.csv`
+- `FPGA_ILA_ERROR:message`
+
+## Repository Layout
+
+```text
+vivado-ila-debug/
+  SKILL.md                  # main Codex skill behavior
+  agents/openai.yaml        # Codex UI metadata
+  scripts/
+    vivado_ila_debug_cli.py # helper entry point
+    vivado_ila_debug/       # Python helpers
+    tcl/                    # Vivado batch Tcl
+  references/               # analysis guides and troubleshooting notes
+tests/                      # fixtures and automated checks
+examples/                   # preserved board-specific examples
+docs/assets/                # banner and demo images
+```
+
+## Example Material
+
+- [examples/arty_z7](examples/arty_z7/README.md): preserved example flow from the upstream repository
+- [example-arty-z7-vdma.md](vivado-ila-debug/references/example-arty-z7-vdma.md): example expectations and signal hints
+
+Treat those as examples, not as hidden defaults baked into the skill.
+
+## Development
+
+The helper scripts use only standard-library Python modules. For development and verification:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m pytest -v
+python -m ruff check .
+python /path/to/skill-creator/scripts/quick_validate.py vivado-ila-debug
+```
 
 ## License
 

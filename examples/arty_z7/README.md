@@ -1,39 +1,34 @@
 # Arty Z7-20 Example
 
-This example shows how to set up fpga-claude with the Arty Z7-20 (Zynq xc7z020).
+This example preserves the original demo context from the upstream repository: an Arty Z7-20 design using an ILA around an AXI VDMA path in an HDMI overlay pipeline.
 
-## Setup
+The example is no longer the default product workflow. It exists as a concrete reference for adapting the general-purpose `vivado-ila-debug` skill to a real board and subsystem.
 
-1. Add ILA cores to your block design (see main README)
-2. Program the FPGA with your bitstream
-3. Start hw_server (or open Vivado Hardware Manager)
-4. Copy skill files into your project:
-   ```bash
-   mkdir -p .claude/commands
-   cp ../../skills/capture.md .claude/commands/capture.md
-   cp ../../skills/analyze.md  .claude/commands/analyze.md
-   ```
-5. Open Claude Code in your project directory
+## Suggested Flow
 
-## Typical debug session
+1. Install the skill from the repository root as described in the main [README](../../README.md).
+2. Program the FPGA and make sure `hw_server` is running.
+3. Use the helper script to inspect available ILAs:
 
 ```bash
-# 1. Check board is connected
-fpga-claude connect
-
-# 2. See what ILA cores are in the bitstream
-fpga-claude list-ilas --project ./MyProject.xpr
-
-# 3. Capture (firmware should be running on the ARM)
-fpga-claude capture --project ./MyProject.xpr
-
-# 4. Or use the Claude Code skill for capture + analysis in one step
-#    (in Claude Code terminal):  /capture
+python ../../vivado-ila-debug/scripts/vivado_ila_debug_cli.py list-ilas --project ./MyProject.xpr
 ```
 
-## Notes for Zynq
+4. Capture a waveform:
 
-- The PS (ARM) and PL (FPGA fabric) are separate — ILA probes PL signals
-- hw_server connects via the same USB-JTAG as programming
-- Firmware can be running while ILA captures — they don't interfere
-- If using Vivado 2018.2 SDK, start hw_server before launching SDK
+```bash
+python ../../vivado-ila-debug/scripts/vivado_ila_debug_cli.py capture --project ./MyProject.xpr --out ./captures/mm2s.csv
+```
+
+5. Analyze or compare captures:
+
+```bash
+python ../../vivado-ila-debug/scripts/vivado_ila_debug_cli.py summarize ./captures/mm2s.csv
+python ../../vivado-ila-debug/scripts/vivado_ila_debug_cli.py compare ./captures/golden.csv ./captures/mm2s.csv
+```
+
+## Arty-Specific Notes
+
+- The PS and PL are separate. ILA captures PL-side signals only.
+- When using `.xpr`, the helper script will try to auto-discover the `.ltx` file under the implementation outputs.
+- The board-specific signal naming and expectations should be supplied to Codex in the prompt; they are not built into the skill.

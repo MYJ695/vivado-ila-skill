@@ -17,6 +17,6 @@ Hardware test notes (if applicable):
 
 ## Checklist
 
-- [ ] Follows CLI tagged output conventions (`FPGA_CLAUDE_JSON`, `FPGA_CLAUDE_CSV`)
+- [ ] Follows helper tagged output conventions (`FPGA_ILA_JSON`, `FPGA_ILA_CSV`)
 - [ ] Docs updated (README/CONTRIBUTING/CHANGELOG) when needed
 - [ ] Backward compatible or breaking changes documented
