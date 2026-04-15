@@ -1,6 +1,7 @@
 # Example: Arty Z7-20 With AXI VDMA
 
-This is the preserved example context from the upstream repository. Use it only when the user is working on a similar design.
+Use this note only when the current design actually matches an Arty Z7-20 system with AXI VDMA and video-path instrumentation.
+It is an optional board-specific reference, not a default assumption of the skill.
 
 ## Context
 

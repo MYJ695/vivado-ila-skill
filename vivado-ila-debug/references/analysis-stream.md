@@ -18,6 +18,6 @@ Use this reference when the capture includes `tvalid`, `tready`, `tlast`, `tuser
 
 ## Follow-Up Suggestions
 
-- Add upstream and downstream stream interfaces in the same capture.
+- Add source-side and sink-side stream interfaces in the same capture.
 - Trigger on error flags or on the first assertion of `tuser`.
 - Compare a known-good frame capture against the failing run to isolate where cadence changes.
