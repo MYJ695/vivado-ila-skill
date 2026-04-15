@@ -8,6 +8,8 @@ build/
 
 # Tool caches
 .pytest_cache/
+.pytest-tmp/
+pytest-cache-files-*/
 .ruff_cache/
 
 # Local runtime state
